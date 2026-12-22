@@ -1,0 +1,1 @@
+window.CHURNSCOPE = { apiBase: "" };

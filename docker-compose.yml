@@ -1,35 +1,38 @@
-version: "3.9"
+# Run everything:   cp backend/.env.example backend/.env   (edit it)   then   docker compose up --build
+# App:  http://localhost:8080          Optional monitoring:  docker compose --profile monitoring up
 services:
-  churnscope-api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: production
-    container_name: churnscope_api
-    image: churnscope:latest
-    ports:
-      - "8000:8000"
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:                       # these win over the env_file
+      APP_ENV: production
+      TRUST_PROXY: "1"
+      ALLOWED_ORIGINS: http://localhost:8080
+      MODEL_DIR: /app/state/models
+      DATABASE_PATH: /app/state/churnscope.db
     volumes:
-      - ./models:/app/models
-      - ./data:/app/data
-      - ./logs:/app/logs
-    environment:
-      - CONFIG_PATH=/app/config/config.yaml
-      - PYTHONUNBUFFERED=1
-    healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
+      - state:/app/state               # database + trained models survive restarts
     restart: unless-stopped
-    networks:
-      - churnscope-network
 
-networks:
-  churnscope-network:
-    driver: bridge
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
 
 volumes:
-  churnscope-models:
-  churnscope-logs:
+  state:

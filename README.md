@@ -1,342 +1,147 @@
-<div align="center">
+# ChurnScope
 
-# 🔮 ChurnScope
+**Predict which telecom customers are about to leave, and why, then decide whom a retention offer is actually worth sending to.**
 
-### Production-Grade Customer Churn Prediction System
+A complete, tested machine-learning application: reproducible training pipeline, honest evaluation, a cost-based decision threshold, an authenticated API (Google sign-in + admin account) and a light, easy-to-use web app (mint, cream and peach palette, left sidebar, tap-to-choose options, installable).
 
-[![CI/CD](https://github.com/sami7507/churnscope/actions/workflows/ci.yml/badge.svg)](https://github.com/sami7507/churnscope/actions)
-[![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?logo=fastapi)](https://fastapi.tiangolo.com)
-[![LightGBM](https://img.shields.io/badge/LightGBM-4.3-brightgreen)](https://lightgbm.readthedocs.io)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker)](https://docker.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-
-*End-to-end ML system: feature engineering → LightGBM training → FastAPI serving → SHAP explainability → interactive dashboard*
-
-[Live Demo](#quick-start) · [API Docs](#api-reference) · [Architecture](#architecture) · [Contact](#contact)
-
-</div>
-
----
-
-## 🎯 What is ChurnScope?
-
-**ChurnScope** is a production-grade machine learning system that predicts which telecom customers are at risk of churning — and *why*. Built following MLOps best practices, it covers the complete lifecycle from raw data to deployed REST API to an interactive analytics dashboard.
-
-| What it does | How |
+| | |
 |---|---|
-| Predicts churn probability per customer | LightGBM with stratified CV + threshold optimization |
-| Explains every prediction | SHAP feature attribution (global + per-customer) |
-| Serves predictions at < 5ms latency | FastAPI singleton inference engine |
-| Visualizes risk in real time | Streamlit dark-theme HUD dashboard |
-| Ships to production | Docker multi-stage build + GitHub Actions CI/CD |
-
----
-
-## 🏗 Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         ChurnScope Pipeline                         │
-├─────────────┬──────────────┬──────────────┬────────────┬───────────┤
-│  DataLoader │  FeatureEng  │ Preprocessor │  Trainer   │ Evaluator │
-│  CSV/Parquet│  22 features │  Fit once    │  LightGBM  │  SHAP +   │
-│  + schema   │  tenure bands│  sklearn pipe│  XGBoost   │  ROC/PR   │
-│  validation │  charge ratio│  save joblib │  Optuna HPO│  threshld │
-└──────┬──────┴──────────────┴──────────────┴─────┬──────┴───────────┘
-       │                                           │
-       ▼                                           ▼
-┌─────────────────────────────┐     ┌──────────────────────────────┐
-│        FastAPI Server       │     │     Streamlit Dashboard       │
-│  POST /predict              │     │  ⟢ Prediction page           │
-│  POST /batch-predict        │◄────│  ◈ SHAP Explainability       │
-│  GET  /health               │     │  ▸ Model Metrics             │
-│  GET  /metrics              │     │  ROC · CM · Feature Imp.     │
-│  Middleware: req ID + logs  │     │  Live session history         │
-└──────────────┬──────────────┘     └──────────────────────────────┘
-               │
-       ┌───────▼───────┐
-       │  Docker Image  │
-       │  2-stage build │
-       │  non-root user │
-       │  health check  │
-       └───────────────┘
-```
-
----
-
-## 📊 Model Performance
-
-Trained on the Telco Customer Churn dataset (7,043 customers):
-
-| Metric | Score |
+| ![Predict](docs/screenshots/02-predict.png) | ![Model](docs/screenshots/04-model.png) |
 |---|---|
-| ROC-AUC | **0.856** |
-| F1 Score | **0.764** |
-| Precision | **78.6%** |
-| Recall | **74.3%** |
-| PR-AUC | 0.712 |
-| Optimal Threshold | 0.263 (F1-optimized) |
 
-**Business impact** (test set estimate):
-- Churn coverage: **74.3%** of actual churners identified
-- Targeting efficiency: **78.6%** of flagged customers are true churners  
-- Estimated net benefit: **~$8,400** per 1,409 customers evaluated
+<sub>More: [login](docs/screenshots/01-login.png) · [batch scoring](docs/screenshots/03-batch.png) · [admin](docs/screenshots/05-admin.png) · [mobile](docs/screenshots/07-mobile-predict.png)</sub>
 
----
+## Results (real data, held-out test set)
 
-## 🗂 Project Structure
+IBM Telco Customer Churn, 7,043 customers. Train 60% / validation 20% / test 20%, stratified. Full detail in [`docs/MODEL_CARD.md`](docs/MODEL_CARD.md), regenerated from the actual run by `python -m churnscope.model_card`.
 
-```
-churnscope/
-├── src/
-│   ├── __init__.py              # load_config() + get_logger() factory
-│   ├── data_loader.py           # Multi-source ingestion + schema validation
-│   ├── feature_engineering.py  # 22 domain features (tenure bands, ratios, flags)
-│   ├── preprocessor.py         # Fit/transform sklearn pipeline (impute→encode→scale)
-│   ├── trainer.py               # LightGBM/XGBoost + 5-fold CV + Optuna HPO
-│   ├── evaluator.py             # AUC, F1, threshold optimization, SHAP, business ROI
-│   └── predictor.py             # Singleton inference engine (<5ms latency)
-├── api/
-│   ├── main.py                  # FastAPI app: /predict, /batch-predict, /health
-│   ├── schemas.py               # Pydantic v2 request/response validation
-│   └── middleware.py            # Request ID injection + latency logging
-├── config/
-│   ├── config.yaml              # Single source of truth for all settings
-│   └── logging.yaml             # Structured rotating file + console logging
-├── data/
-│   ├── raw/                     # Source CSV (immutable)
-│   ├── processed/               # Cleaned split outputs
-│   └── features/                # Engineered feature matrices
-├── models/
-│   ├── trained/                 # Versioned .joblib model files
-│   ├── artifacts/               # Preprocessing pipeline + evaluation results
-│   └── registry/                # model_registry.json (all versions, rollback)
-├── tests/
-│   ├── test_preprocessor.py     # Unit tests: preprocessing pipeline
-│   ├── test_predictor.py        # Unit tests: inference engine
-│   └── test_api.py              # Integration tests: API endpoints
-├── .github/workflows/
-│   └── ci.yml                   # Lint → Test → Docker build → Push → Deploy
-├── streamlit_app.py             # Interactive analytics dashboard (3-page HUD)
-├── train_pipeline.py            # End-to-end orchestrator (single entry point)
-├── predict.py                   # CLI batch inference script
-├── Dockerfile                   # Multi-stage production build
-├── docker-compose.yml           # Local orchestration
-└── requirements.txt
-```
+| Metric | Value | 95% bootstrap CI |
+|---|---|---|
+| ROC-AUC | **0.846** | 0.823 – 0.867 |
+| PR-AUC | 0.654 | 0.601 – 0.704 |
+| Recall at chosen threshold | 83.2% | 79.1 – 86.8% |
+| Precision at chosen threshold | 49.1% | 45.2 – 52.9% |
+| Brier score | 0.136 | |
+| Top 10% of customers by risk catch | 28.6% of churners (2.9× lift) | |
 
----
+The simple model won: **logistic regression** (CV AUC 0.850) beat histogram gradient boosting (0.842) on this small tabular dataset. Install the optional extras (`lightgbm`, `xgboost`) and they join the comparison automatically.
 
-## ⚡ Quick Start
+**Business value** (illustrative assumptions, editable in `backend/config/config.yaml` and live in the web app): 25% of contacted churners are saved, $40 per contact, 12 months of the customer's own monthly charge kept. On the test set the model nets about **$44.5k** versus **$25.3k** for contacting everyone. With a much cheaper offer, contacting everyone becomes rational. The app shows that trade-off rather than hiding it.
 
-### 1. Clone & Install
+## Quick start
+
+**Easiest (any computer with Python 3.10+):**
 
 ```bash
-git clone https://github.com/sami7507/churnscope.git
-cd churnscope
-pip install -r requirements.txt
+python run.py            # Windows: just double-click start.bat    macOS/Linux: ./start.sh
 ```
 
-### 2. Train the Model
+It installs what is missing, creates `backend/.env` if there isn't one (and prints the admin login it made up), trains the model on the included dataset the first time (about 10 seconds), starts everything and opens **http://localhost:8080**.
+
+**Manual:**
 
 ```bash
-# With real data (place CSV at data/raw/telco_churn.csv first)
-python train_pipeline.py
-
-# Or use synthetic data (demo/testing — no real data needed)
-python train_pipeline.py --synthetic
+cd backend
+pip install -r requirements-dev.txt          # optional: pip install -r requirements-extra.txt
+cp .env.example .env                         # skip if backend/.env exists; set SECRET_KEY, ADMIN_EMAIL, ADMIN_PASSWORD
+python -m churnscope.train
+python -m flask --app wsgi run --port 8000
+cd ../frontend && python3 -m http.server 8080    # second terminal, then open http://localhost:8080
 ```
 
-### 3. Start the API
+**Docker:** `cp backend/.env.example backend/.env` (edit it), then `docker compose up --build` and open http://localhost:8080. The container trains a model on first start. Add `--profile monitoring` for Prometheus with alert rules.
 
-```bash
-uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+### Install it as an app
+
+ChurnScope is an installable web app. In Chrome or Edge click **Install** in the sidebar (or the install icon in the address bar); on Android use *menu, Install app*; on iPhone use *Share, Add to Home Screen*. It then opens in its own window like any other app. The sidebar's *How to install* button shows these steps. Installing needs `localhost` or an `https://` address.
+
+### Signing in
+
+* **Admin:** the account in `ADMIN_EMAIL` / `ADMIN_PASSWORD` (from `.env`, never in the code). Only a salted scrypt hash is stored. Use `ADMIN_PASSWORD_HASH` (generate with `python -m api.hashpw`) in production, and **change the password** if it has ever been shared.
+* **Google:** anyone with a verified Google account signs in as an analyst. The admin email also becomes admin through Google. See below to enable it.
+
+### Enabling Google sign-in
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → *APIs & Services* → *OAuth consent screen*: configure it (External; add yourself as a test user while in testing).
+2. *Credentials* → *Create credentials* → *OAuth client ID* → type **Web application**.
+3. Under *Authorized JavaScript origins* add `http://localhost:5173` (dev), `http://localhost:8080` (Docker) and your production `https://` origin. No redirect URI is needed.
+4. Copy the client ID into `backend/.env` as `GOOGLE_CLIENT_ID=...` and restart the API. The button appears automatically. Optionally restrict by company with `GOOGLE_ALLOWED_DOMAINS=mycompany.com`.
+
+The server verifies Google's ID token itself (signature against Google's public keys, audience, issuer, expiry, `email_verified`); the browser is never trusted.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser<br/>static HTML/CSS/JS] -->|/api, Bearer JWT| N[nginx]
+  N --> A[Flask API<br/>gunicorn]
+  A --> M[(ChurnModel bundle<br/>pipeline + threshold)]
+  A --> D[(SQLite<br/>users, history)]
+  A -. /metrics .-> P[Prometheus]
+  T[churnscope.train] -->|report.json + model.joblib + registry| M
 ```
 
-API docs auto-generated at: **http://localhost:8000/docs**
-
-### 4. Launch the Dashboard
-
-```bash
-# In a second terminal
-streamlit run streamlit_app.py
+```
+backend/
+  churnscope/   data.py  features.py  modeling.py  evaluate.py  train.py  predict.py  registry.py  model_card.py
+  api/          Flask app: auth, validation, routes, model store, metrics
+  config/       config.yaml (split sizes, candidates, business assumptions)
+  tests/        63 tests
+frontend/       no build step: index.html, css/, js/ (ES modules, pages load on demand), PWA manifest + service worker, 10 Node tests
+e2e/            Playwright browser test (serves the UI with the production CSP)
+monitoring/     Prometheus config + alert rules      docs/  model card, screenshots
 ```
 
-Dashboard opens at: **http://localhost:8501**
+## What makes the ML sound
 
----
-
-## 🐳 Docker Deployment
-
-```bash
-# Build and run with Docker Compose
-docker-compose up --build
-
-# Or build manually
-docker build -t churnscope:latest .
-docker run -p 8000:8000 \
-  -v $(pwd)/models:/app/models \
-  -v $(pwd)/logs:/app/logs \
-  churnscope:latest
-```
-
----
-
-## 📡 API Reference
-
-### `POST /predict` — Single Customer
-
-```bash
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{
-    "customerID": "CUST-12345",
-    "gender": "Female",
-    "SeniorCitizen": "0",
-    "Partner": "Yes",
-    "Dependents": "No",
-    "tenure": 3,
-    "PhoneService": "Yes",
-    "MultipleLines": "No",
-    "InternetService": "Fiber optic",
-    "OnlineSecurity": "No",
-    "OnlineBackup": "No",
-    "DeviceProtection": "No",
-    "TechSupport": "No",
-    "StreamingTV": "Yes",
-    "StreamingMovies": "Yes",
-    "Contract": "Month-to-month",
-    "PaperlessBilling": "Yes",
-    "PaymentMethod": "Electronic check",
-    "MonthlyCharges": 95.5,
-    "TotalCharges": 286.5
-  }'
-```
-
-**Response:**
-```json
-{
-  "churn_probability": 0.689,
-  "churn_prediction": 1,
-  "churn_label": "Churn",
-  "risk_tier": "High",
-  "confidence": 0.378,
-  "threshold_used": 0.2631,
-  "customer_id": "CUST-12345"
-}
-```
-
-### `POST /batch-predict` — Up to 1000 Customers
-
-```bash
-curl -X POST http://localhost:8000/batch-predict \
-  -H "Content-Type: application/json" \
-  -d '{"customers": [...]}'
-```
-
-### `GET /health` — Model Status
-
-```bash
-curl http://localhost:8000/health
-```
-
-### CLI Batch Inference
-
-```bash
-python predict.py --input data/raw/customers.csv --output results/scores.csv
-```
-
----
-
-## 🧬 Feature Engineering
-
-ChurnScope engineers **22 domain features** from the 20 raw inputs:
-
-| Category | Features |
+| Concern | Approach |
 |---|---|
-| Tenure bands | `tenure_band`, `is_new_customer` (<6mo), `is_loyal_customer` (>24mo), `log_tenure` |
-| Charge ratios | `monthly_charge_per_tenure`, `charge_discrepancy`, `is_high_value`, `log_monthly_charges` |
-| Service count | `total_services`, `service_penetration`, `has_internet`, `has_fiber` |
-| Interactions | `charge_tenure_risk` (high charges × new customer), `stickiness_score`, `high_risk_flag` |
-| Contract flags | `is_month_to_month`, `is_long_term_contract`, `is_electronic_check`, `is_auto_payment`, `highest_churn_risk_profile` |
+| **Leakage** | Three splits. Models are compared by cross-validation on train; the decision threshold is fitted on validation; the test set is read once, for the final report. |
+| **Train/serve skew** | Feature engineering is a fitted sklearn step inside the single pipeline, so one customer scores exactly as in a batch (regression-tested). |
+| **Imbalance** | Stratified splits and a cost-based threshold. No `class_weight`, so probabilities stay calibrated (Brier score and calibration curve shown). |
+| **Is it worth it?** | Net benefit vs "contact everyone" and "contact nobody", per-customer revenue, with a sensitivity grid and a live explorer. |
+| **Uncertainty** | 95% bootstrap CIs on AUC, PR-AUC, precision, recall, F1. |
+| **Explanations** | Per-customer what-if attribution against a background sample of real customers ("versus a typical customer"). Not SHAP, and labelled as associative. |
+| **Fairness** | Precision / recall / flag rate by gender and senior-citizen status. |
+| **Registry** | File-based, with real promote and rollback; every API worker follows registry changes. |
 
-Key insight: `charge_tenure_risk = MonthlyCharges / (tenure + 1)` is consistently the top SHAP feature — it captures the canonical churn profile (high spend, low commitment) in a single number.
+## API
 
----
+All routes are under `/api`, JSON in and out. Errors are `{"error": {"code", "message"}}`.
 
-## 🔬 MLOps Highlights
+| Route | Who | Purpose |
+|---|---|---|
+| `GET /health`, `GET /ready`, `GET /config` | public | liveness, model readiness, public settings |
+| `POST /auth/login`, `POST /auth/google`, `GET /auth/me` | public / user | sessions |
+| `POST /predict` | user | probability, risk tier, drivers, suggested actions |
+| `POST /explain` | user | drivers only |
+| `POST /predict/batch` | user | CSV upload (5 MB / 5,000 rows), per-row errors |
+| `GET /model/report`, `GET /history` | user | evaluation report, own history |
+| `GET /admin/users`, `PATCH /admin/users/<id>`, `GET /admin/stats` | admin | people and usage |
+| `GET /admin/models`, `POST /admin/models/promote`, `POST /admin/models/rollback` | admin | model lifecycle |
+| `GET /metrics` | ops | Prometheus text format (optional `METRICS_TOKEN`) |
 
-| Practice | Implementation |
-|---|---|
-| **No train/test leakage** | Preprocessing pipeline fit only on train split, saved as joblib |
-| **Reproducible training** | Fixed random seeds, versioned artifacts, model registry JSON |
-| **Threshold optimization** | F1-optimal threshold found via precision-recall curve (not hardcoded 0.5) |
-| **Singleton inference** | Model loaded once at startup, shared across all API requests |
-| **Model versioning** | Every training run gets a timestamped file + registry entry |
-| **Structured logging** | Request IDs, latency, rotating file handlers |
-| **CI/CD** | GitHub Actions: lint → test → Docker build → smoke test → registry push |
-| **Health checks** | `/health` endpoint + Docker HEALTHCHECK + Compose healthcheck |
+## Security
 
----
+Salted scrypt password hashing and identical responses for wrong password and unknown email · login lockout (5 failures / 15 min per client) · HS256 JWT sessions with expiry, re-checked against the database on every request (disabled users are cut off immediately) · Google ID-token verification on the server · CORS allow-list, never `*` · strict validation and normalisation of every field · output escaped in the UI, hostile `customerID` rendering is covered by a browser test · CSV-export formula-injection guard · Content-Security-Policy, `nosniff`, `X-Frame-Options` · no internal error details to clients · non-root container · production mode refuses weak or missing secrets.
 
-## 🧪 Running Tests
+## Testing
 
 ```bash
-# All tests with coverage
-pytest tests/ -v --cov=src --cov=api --cov-report=term-missing
-
-# Unit tests only
-pytest tests/test_preprocessor.py tests/test_predictor.py -v
-
-# API integration tests (requires running server)
-pytest tests/test_api.py -v
+cd backend && python -m pytest -q     # 63 tests: pipeline, leakage, skew, evaluation, auth, Google, admin, security
+cd frontend && node --test            # 10 tests: formatters, CSV safety, business maths
+python e2e/ui_smoke.py                # 27 browser checks, desktop + mobile, under the production CSP
 ```
 
----
+Regression tests cover every bug found in the original version (engineered features dropped by the preprocessor, per-batch median skew, threshold tuned on the test set, contradictory tiers, and more).
 
-## ⚙️ Configuration
+## Known limitations
 
-All settings live in `config/config.yaml`. Key sections:
+* One public sample dataset. It demonstrates the method; it is not evidence of lift in your business.
+* Business figures are assumptions. Change them in the config or the explorer.
+* Login lockout is in-process (one gunicorn worker by default); use Redis if you scale out. Tokens live in `sessionStorage` and there are no refresh tokens.
+* SQLite is fine for one node; use Postgres for more.
+* No drift monitoring or scheduled retraining yet, and per-customer explanations are not SHAP.
+* Docker files, compose, nginx config and the GitHub workflow were written and syntax-checked but could not be run in the sandbox where this was built. Everything else (backend, tests, UI) was executed.
 
-```yaml
-model:
-  algorithm: "lightgbm"      # or "xgboost"
-  
-threshold:
-  strategy: "f1"             # "f1" | "recall" | "custom_cost"
-  cost_matrix:
-    fn_cost: 5               # Cost of missing a churner
-    fp_cost: 1               # Cost of wrong retention offer
-
-optuna:
-  enabled: false             # Set true for hyperparameter search
-  n_trials: 50
-```
-
----
-
-## 📈 Dashboard Pages
-
-The Streamlit dashboard (`streamlit_app.py`) has three pages:
-
-**⟢ Prediction** — Input panel for all 20 customer fields, real-time churn gauge, risk badge, session log, and 4 live charts (probability bar, risk tier donut, probability timeline, charges vs churn scatter).
-
-**◈ Explainability** — SHAP horizontal bar chart showing which features pushed the prediction toward or away from churn, top-8 contribution breakdown, auto-generated retention recommendations.
-
-**▸ Model Metrics** — ROC curve (AUC=0.856), Precision-Recall curve, confusion matrix, global feature importance, model registry metadata.
-
----
-
-## 📬 Contact
-
-**Md Sami Ahmad**  
-📧 samikhan57705@gmail.com  
-🔗 [LinkedIn — sami7507](https://linkedin.com/in/samikhan07)  
-🐙 [GitHub — sami7507](https://github.com/samikhan7507)
-
----
-
-<div align="center">
-<sub>Built with Python · FastAPI · LightGBM · SHAP · Streamlit · Docker</sub>
-</div>
+MIT licensed.

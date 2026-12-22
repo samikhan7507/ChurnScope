@@ -1,0 +1,32 @@
+data:
+  raw_path: data/raw/telco_churn.csv
+  test_size: 0.2          # held out, touched once for final metrics
+  val_size: 0.2           # used to compare models and to choose the decision threshold
+  random_state: 42
+
+training:
+  cv_folds: 5
+  # Models that are not installed (lightgbm / xgboost) are skipped with a log message.
+  candidates: [logistic_regression, hist_gradient_boosting, lightgbm, xgboost]
+
+threshold:
+  strategy: net_benefit   # net_benefit | f1   (always fitted on the validation split)
+
+# Retention economics. ILLUSTRATIVE ASSUMPTIONS, not measurements: edit for your business case.
+# (With a very cheap offer, contacting almost everyone is rational: the report shows that too.)
+business:
+  retention_success_rate: 0.25   # share of contacted churners the offer actually saves
+  offer_cost: 40.0               # average cost per contact (agent time + incentive)
+  expected_lifetime_months: 12   # months of revenue kept when a churner is saved
+  sensitivity:
+    retention_success_rate: [0.1, 0.2, 0.3, 0.4, 0.5]
+    offer_cost: [20, 40, 60, 80]
+
+evaluation:
+  bootstrap_samples: 1000
+  permutation_repeats: 5
+  fairness_groups: [gender, SeniorCitizen]
+
+paths:
+  model_dir: models
+  registry: models/registry.json

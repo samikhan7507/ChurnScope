@@ -1,0 +1,4 @@
+# Optional extra model candidates. If installed they are compared automatically; if not, they are skipped.
+# (LightGBM needs the system library libgomp1 on slim Linux images.)
+lightgbm>=4.3
+xgboost>=2.0
