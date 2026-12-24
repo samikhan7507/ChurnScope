@@ -4,12 +4,23 @@
 
 A complete, tested machine-learning application: reproducible training pipeline, honest evaluation, a cost-based decision threshold, an authenticated API (Google sign-in + admin account) and a light, easy-to-use web app (mint, cream and peach palette, left sidebar, tap-to-choose options, installable).
 
-| | |
-|---|---|
-| ![Predict](docs/screenshots/02-predict.png) | ![Model](docs/screenshots/04-model.png) |
-|---|---|
+## Screenshots
 
-<sub>More: [login](docs/screenshots/01-login.png) · [batch scoring](docs/screenshots/03-batch.png) · [admin](docs/screenshots/05-admin.png) · [mobile](docs/screenshots/07-mobile-predict.png)</sub>
+Real screenshots of the deployed app (Render), shown at their original size.
+
+**Sign in** with Google or the admin account
+![Sign in page](docs/screenshots/live-01-sign-in.png)
+
+**Predict**: describe a customer's plan and bill
+![Predict page, plan and bill section](docs/screenshots/live-02-predict-plan.png)
+
+**Predict**: services the customer uses
+![Predict page, services section](docs/screenshots/live-03-predict-services.png)
+
+**Result**: risk level, plain-language reading and the reasons behind the score
+![Prediction result with drivers](docs/screenshots/live-04-result.png)
+
+<sub>More screens, captured by the automated browser test: [model performance](docs/screenshots/04-model.png) · [batch scoring](docs/screenshots/03-batch.png) · [admin](docs/screenshots/05-admin.png) · [mobile](docs/screenshots/07-mobile-predict.png) · [mobile menu](docs/screenshots/08-mobile-menu.png)</sub>
 
 ## Results (real data, held-out test set)
 
@@ -86,7 +97,7 @@ backend/
   churnscope/   data.py  features.py  modeling.py  evaluate.py  train.py  predict.py  registry.py  model_card.py
   api/          Flask app: auth, validation, routes, model store, metrics
   config/       config.yaml (split sizes, candidates, business assumptions)
-  tests/        63 tests
+  tests/        66 tests
 frontend/       no build step: index.html, css/, js/ (ES modules, pages load on demand), PWA manifest + service worker, 10 Node tests
 e2e/            Playwright browser test (serves the UI with the production CSP)
 monitoring/     Prometheus config + alert rules      docs/  model card, screenshots
@@ -128,9 +139,9 @@ Salted scrypt password hashing and identical responses for wrong password and un
 ## Testing
 
 ```bash
-cd backend && python -m pytest -q     # 63 tests: pipeline, leakage, skew, evaluation, auth, Google, admin, security
+cd backend && python -m pytest -q     # 66 tests: pipeline, leakage, skew, evaluation, auth, Google, admin, security
 cd frontend && node --test            # 10 tests: formatters, CSV safety, business maths
-python e2e/ui_smoke.py                # 27 browser checks, desktop + mobile, under the production CSP
+python e2e/ui_smoke.py                # 29 browser checks, desktop + mobile, under the production CSP
 ```
 
 Regression tests cover every bug found in the original version (engineered features dropped by the preprocessor, per-batch median skew, threshold tuned on the test set, contradictory tiers, and more).
@@ -144,4 +155,16 @@ Regression tests cover every bug found in the original version (engineered featu
 * No drift monitoring or scheduled retraining yet, and per-customer explanations are not SHAP.
 * Docker files, compose, nginx config and the GitHub workflow were written and syntax-checked but could not be run in the sandbox where this was built. Everything else (backend, tests, UI) was executed.
 
-MIT licensed.
+## Author
+
+**Sami**
+
+| | |
+|---|---|
+| Email | [samikhan57705@gmail.com](mailto:samikhan57705@gmail.com) |
+| GitHub | [github.com/samikhan7507](https://github.com/samikhan7507) |
+| LinkedIn | [linkedin.com/in/samikhan07](https://www.linkedin.com/in/samikhan07) |
+
+Questions, feedback and ideas are welcome.
+
+MIT licensed. See [LICENSE](LICENSE).

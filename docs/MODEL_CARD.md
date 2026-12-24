@@ -1,6 +1,6 @@
 # Model card: ChurnScope churn classifier
 
-*Generated from run `logistic_regression-20261211-193337` by `python -m churnscope.model_card`.*
+*Generated from run `logistic_regression-20261222-185350` by `python -m churnscope.model_card`.*
 
 ## Intended use
 Rank telecom customers by probability of leaving, so a retention team can decide whom to contact. It is a decision-support tool: a person reviews the list and chooses the action.

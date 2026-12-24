@@ -154,6 +154,6 @@ export const optionLabel = (field, value) => (OPTION_LABELS[field] && OPTION_LAB
 export const HINTS = {
   SeniorCitizen: "65 or older", tenure: "How long they have been a customer",
   Contract: "Customers on short contracts leave more often", MonthlyCharges: "What they pay each month",
-  TotalCharges: "Leave empty and we will estimate it", PaymentMethod: "How the bill is paid",
+  TotalCharges: "Fills in by itself (months x monthly charge). Change it only if you know the real total", PaymentMethod: "How the bill is paid",
   MultipleLines: "More than one phone line", InternetService: "Type of home internet",
 };

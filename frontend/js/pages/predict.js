@@ -18,7 +18,7 @@ const TIER_COLOR = { Low: "#3aa56f", Medium: "#e0a526", High: "#e0762b", Critica
 const NUMBER_FIELDS = {
   tenure: { unit: "months", attrs: 'min="0" max="120" step="1" inputmode="numeric" placeholder="e.g. 12"' },
   MonthlyCharges: { unit: "$ / month", attrs: 'min="0" max="500" step="0.01" inputmode="decimal" placeholder="e.g. 70.50"' },
-  TotalCharges: { unit: "$ total", attrs: 'min="0" max="50000" step="0.01" inputmode="decimal" placeholder="optional"' },
+  TotalCharges: { unit: "$ total", attrs: 'min="0" max="50000" step="0.01" inputmode="decimal" placeholder="automatic"' },
 };
 
 function control(name, allowed) {
@@ -81,7 +81,8 @@ function resultHtml(res) {
   const actions = res.suggested_actions.length
     ? `<h3 style="margin-top:1.2rem">What you could do</h3><ul class="actions-list">${res.suggested_actions.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
        <p class="hint">Simple suggestions based on this customer's details, not produced by the model.</p>` : "";
-  return `${gauge(res.churn_probability, res.risk_tier)}
+  const warn = (res.warnings || []).map((w) => `<div class="banner" role="alert">${esc(w)}</div>`).join("");
+  return `${warn}${gauge(res.churn_probability, res.risk_tier)}
     <p class="plain">About <strong>${per100} in 100</strong> customers like this one leave.</p>
     <div class="center"><span class="badge ${tierClass(res.risk_tier)}">${esc(res.risk_tier)} risk</span></div>
     <p class="verdict">${esc(verdict)}</p>
@@ -115,6 +116,16 @@ export async function renderPredict(root, { config }) {
   const each = (n, fn) => { const c = ctl(n); (c instanceof RadioNodeList ? [...c] : [c]).forEach(fn); };
   const getVal = (n) => ctl(n).value;
 
+  // "Total billed" follows months x monthly charge until the user types their own figure
+  let totalTouched = false;
+  const syncTotal = () => {
+    if (totalTouched || getVal("tenure") === "" || getVal("MonthlyCharges") === "") return;
+    const t = Number(getVal("tenure")), m = Number(getVal("MonthlyCharges"));
+    if (t >= 0 && m > 0) ctl("TotalCharges").value = String(Math.round(t * m * 100) / 100);
+  };
+  ctl("TotalCharges").addEventListener("input", () => { totalTouched = true; });
+  ["tenure", "MonthlyCharges"].forEach((n) => ctl(n).addEventListener("input", syncTotal));
+
   function syncDependencies() {
     const noNet = getVal("InternetService") === "No", noPhone = getVal("PhoneService") === "No";
     for (const n of NET_ADDONS) {
@@ -127,6 +138,7 @@ export async function renderPredict(root, { config }) {
   function clearErrors() { form.querySelectorAll(".field").forEach((f) => { f.classList.remove("error"); f.querySelector(".msg").textContent = ""; }); }
   function fill(sample) {
     for (const [k, v] of Object.entries(sample)) if (ctl(k)) ctl(k).value = v;
+    totalTouched = false;
     syncDependencies(); clearErrors();
   }
   function showErrors(fields) {
@@ -146,6 +158,7 @@ export async function renderPredict(root, { config }) {
     for (const n of Object.keys(allowed)) { if (ctl(n) instanceof RadioNodeList) ctl(n).value = allowed[n][0]; }
     syncDependencies(); clearErrors(); result.innerHTML = EMPTY;
     form.querySelectorAll('input[type=number]').forEach((i) => { i.value = ""; });
+    totalTouched = false;
   });
   fill(SAMPLES.likelyLeave);
 

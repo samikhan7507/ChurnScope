@@ -11,7 +11,7 @@ from churnscope.schema import ALLOWED, ID_COL, NUMERIC_RANGES, RAW_FEATURES, TAR
 
 log = get_logger(__name__)
 
-_SENIOR_MAP = {0: "0", 1: "1", "0": "0", "1": "1", "Yes": "1", "No": "0"}
+_SENIOR_MAP = {0: "0", 1: "1", "0": "0", "1": "1", "Yes": "1", "No": "0", True: "1", False: "0"}
 
 
 def clean_features(df: pd.DataFrame) -> pd.DataFrame:

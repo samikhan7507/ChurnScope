@@ -169,6 +169,20 @@ class RegistryTests(unittest.TestCase):
             self.assertEqual(reg.active()["run_id"], "r3")
             with self.assertRaises(KeyError):
                 reg.promote("nope")
+            with self.assertRaises(ValueError):
+                reg.register(mk("r1", 0.99))  # duplicate ids are refused, never silently overwritten
+
+
+class RunIdTests(unittest.TestCase):
+    def test_two_runs_in_the_same_second_get_different_ids(self):
+        from churnscope import train
+        cfg = load_config()
+        cfg["training"]["candidates"] = ["logistic_regression"]
+        cfg["evaluation"].update(bootstrap_samples=20, permutation_repeats=1)
+        with tempfile.TemporaryDirectory() as d:
+            cfg["paths"] = {"model_dir": d, "registry": str(Path(d) / "registry.json")}
+            ids = {train.run(cfg, demo=True)["run_id"] for _ in range(3)}
+        self.assertEqual(len(ids), 3)
 
 
 class ConfigOverrideTests(unittest.TestCase):
@@ -180,7 +194,7 @@ class ConfigOverrideTests(unittest.TestCase):
         finally:
             del os.environ["MODEL_DIR"]
         self.assertEqual(cfg["paths"]["model_dir"], "/tmp/xyz-models")
-        self.assertEqual(cfg["paths"]["registry"], os.path.normpath("/tmp/xyz-models/registry.json"))
+        self.assertEqual(cfg["paths"]["registry"], "/tmp/xyz-models/registry.json")
 
 
 class TrainRunTests(unittest.TestCase):

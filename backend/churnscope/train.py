@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import secrets
 from datetime import datetime, timezone
 
 import sklearn
@@ -91,7 +92,7 @@ def run(cfg: dict, demo: bool = False, data_path: str | None = None, promote: bo
         key=lambda d: d["importance"], reverse=True,
     )
 
-    run_id = f"{best['model']}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
+    run_id = f"{best['model']}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
     report = {
         "run_id": run_id,
         "version": __version__,

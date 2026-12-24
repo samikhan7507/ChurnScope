@@ -81,3 +81,20 @@ def validate_customer(rec: dict) -> tuple[dict, dict]:
     if "TotalCharges" not in clean:
         clean["TotalCharges"] = round(clean["tenure"] * clean["MonthlyCharges"], 2)
     return clean, {}
+
+
+def consistency_warnings(clean: dict, total_provided: bool) -> list[str]:
+    """Soft checks that do not block a prediction but tell the user their numbers look off.
+
+    A customer's total billed should be roughly months x monthly charge (prices change, so we only
+    flag big gaps). A stale or mistyped total silently changes the score, so we say so.
+    """
+    out: list[str] = []
+    tenure, monthly, total = clean["tenure"], clean["MonthlyCharges"], clean["TotalCharges"]
+    if total_provided and tenure >= 3 and monthly > 0:
+        expected = tenure * monthly
+        if total < 0.4 * expected or total > 2.5 * expected:
+            out.append(
+                f"Total billed (${total:,.0f}) is far from months x monthly charge (about ${expected:,.0f}). "
+                "Please check the numbers, because this changes the score.")
+    return out

@@ -59,7 +59,7 @@ def render(r: dict) -> str:
         "## Business value (illustrative assumptions)",
         f"Success rate {a['retention_success_rate']:.0%}, cost per contact ${a['offer_cost']:.0f}, "
         f"{a['expected_lifetime_months']} months of the customer's own monthly charge kept when saved.", "",
-        "| Strategy | Net benefit on test set |", "|---|---|",
+        f"| Strategy | Net benefit on test set |", "|---|---|",
         f"| Use the model (threshold above) | ${b['net_benefit_model']:,.0f} |",
         f"| Contact everyone | ${b['net_benefit_contact_everyone']:,.0f} |",
         "| Contact nobody | $0 |", "",

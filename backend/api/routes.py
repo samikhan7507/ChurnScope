@@ -11,7 +11,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 from api import db
 from api.actions import suggest_actions
 from api.auth import AuthError, client_key, issue_token, require_auth, verify_password
-from api.validation import validate_customer
+from api.validation import consistency_warnings, validate_customer
 from churnscope.schema import ALLOWED, CATEGORICAL, NUMERIC
 
 log = logging.getLogger(__name__)
@@ -139,6 +139,7 @@ def predict():
     out = {**result, "model": {"run_id": run_id, "data_source": _store().report["data_source"]},
            "drivers": model.explain_one(clean),
            "suggested_actions": suggest_actions(clean, result["risk_tier"]),
+           "warnings": consistency_warnings(clean, total_provided=str(body.get("TotalCharges", "")).strip() != ""),
            "normalized_input": clean}
     db.add_prediction(g.user["id"], run_id, result, clean)
     current_app.extensions["metrics"].inc("churnscope_predictions_total", tier=result["risk_tier"])

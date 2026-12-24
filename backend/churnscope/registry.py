@@ -30,6 +30,8 @@ class Registry:
     def register(self, run: dict, promote: bool | None = None) -> bool:
         """Add a run. promote=None -> auto: promote if there is no active model or it is not worse."""
         data = self._read()
+        if any(r["run_id"] == run["run_id"] for r in data["runs"]):
+            raise ValueError(f"Run already registered: {run['run_id']}")
         active = next((r for r in data["runs"] if r["run_id"] == data["active"]), None)
         if promote is None:
             promote = active is None or run["cv_roc_auc"] >= active["cv_roc_auc"]

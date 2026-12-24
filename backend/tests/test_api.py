@@ -13,7 +13,7 @@ warnings.filterwarnings("ignore")
 
 from api import create_app  # noqa: E402
 from api.settings import Settings  # noqa: E402
-from api.validation import validate_customer  # noqa: E402
+from api.validation import consistency_warnings, validate_customer  # noqa: E402
 from api.actions import suggest_actions  # noqa: E402
 from churnscope import load_config, train  # noqa: E402
 
@@ -208,6 +208,17 @@ class Prediction(Base):
         r = self.c.post("/api/predict", json=rec, headers=self.h(tok))
         self.assertEqual(r.status_code, 200, r.json)
         self.assertEqual(r.json["normalized_input"]["TotalCharges"], round(5 * 85.5, 2))
+
+    def test_warns_when_total_billed_does_not_match_tenure_and_charge(self):
+        tok = self.login()
+        stale = {**RECORD, "tenure": 12, "MonthlyCharges": 78.04, "TotalCharges": 159.4}
+        r = self.c.post("/api/predict", json=stale, headers=self.h(tok))
+        self.assertEqual(r.status_code, 200)  # a warning, never a block
+        self.assertEqual(len(r.json["warnings"]), 1)
+        ok = {**RECORD, "tenure": 12, "MonthlyCharges": 78.04, "TotalCharges": 936.48}
+        self.assertEqual(self.c.post("/api/predict", json=ok, headers=self.h(tok)).json["warnings"], [])
+        blank = {k: v for k, v in ok.items() if k != "TotalCharges"}
+        self.assertEqual(self.c.post("/api/predict", json=blank, headers=self.h(tok)).json["warnings"], [])
 
     def test_explain_endpoint(self):
         tok = self.login()
@@ -423,6 +434,16 @@ class ValidationTests(unittest.TestCase):
         _, err = validate_customer({})
         self.assertIn("tenure", err)
         self.assertNotIn("TotalCharges", err)
+
+
+class ConsistencyTests(unittest.TestCase):
+    def test_thresholds(self):
+        base = {"tenure": 10, "MonthlyCharges": 50.0}
+        self.assertEqual(consistency_warnings({**base, "TotalCharges": 480.0}, True), [])
+        self.assertTrue(consistency_warnings({**base, "TotalCharges": 100.0}, True))
+        self.assertTrue(consistency_warnings({**base, "TotalCharges": 2000.0}, True))
+        self.assertEqual(consistency_warnings({"tenure": 1, "MonthlyCharges": 50.0, "TotalCharges": 5.0}, True), [])
+        self.assertEqual(consistency_warnings({**base, "TotalCharges": 100.0}, False), [])
 
 
 class ActionTests(unittest.TestCase):
